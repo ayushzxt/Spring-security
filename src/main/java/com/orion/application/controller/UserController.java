@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orion.application.entity.UserAuthEntity;
 import com.orion.application.service.UserAuthEntityService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
 
 @RestController
 public class UserController {
@@ -27,5 +30,11 @@ public class UserController {
 		userAuthEntityService.save(userAuthDetails);
 		return ResponseEntity.ok("User registered successfully!");
 	}
+	
+	@GetMapping("/path")
+	public String getMethodName() {
+		return new String("Hellow world");
+	}
+	
 
 }
