@@ -13,11 +13,6 @@ spring:
     username: sa
     password:
 
-  session:
-    store-type: jdbc
-    jdbc:
-      initialize-schema: always
-
   sql:
     init:
       mode: always
