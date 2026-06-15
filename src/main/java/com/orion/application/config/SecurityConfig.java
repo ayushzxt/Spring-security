@@ -1,5 +1,6 @@
 package com.orion.application.config;
 
+
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -17,6 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.orion.application.filter.JWTAuthenticationFilter;
+import com.orion.application.filter.JWTRefreshFilter;
 import com.orion.application.filter.JwtValidationFilter;
 import com.orion.application.utility.JWTAuthenticationProvider;
 import com.orion.application.utility.JWTUtil;
@@ -29,6 +31,7 @@ public class SecurityConfig {
 	private final UserDetailsService userDetailsService;
 
 	public SecurityConfig(JWTUtil jwtUtil, UserDetailsService userDetailsService) {
+
 		this.jwtUtil = jwtUtil;
 		this.userDetailsService = userDetailsService;
 	}
@@ -43,21 +46,21 @@ public class SecurityConfig {
 
 		DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
 
-//        provider.setUserDetailsService();
+//		provider.setUserDetailsService();
 		provider.setPasswordEncoder(passwordEncoder());
 
 		return provider;
 	}
 
 	@Bean
-	public AuthenticationManager authenticationManager() {
-
-		return new ProviderManager(List.of(daoAuthenticationProvider(), jwtAuthenticationProvider()));
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
 	}
 
 	@Bean
-	public PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
+	public AuthenticationManager authenticationManager() {
+
+		return new ProviderManager(List.of(daoAuthenticationProvider(), jwtAuthenticationProvider()));
 	}
 
 	@Bean
@@ -68,11 +71,15 @@ public class SecurityConfig {
 
 		JwtValidationFilter jwtValidationFilter = new JwtValidationFilter(authenticationManager);
 
-		http.authorizeHttpRequests(auth -> auth.requestMatchers("/auth/register", "/generate-token").permitAll()
-				.anyRequest().authenticated())
+		JWTRefreshFilter jwtRefreshFilter = new JWTRefreshFilter(jwtUtil, authenticationManager);
+
+		http.authorizeHttpRequests(
+				auth -> auth.requestMatchers("/auth/register", "/generate-token", "/refresh-token").permitAll()
+						.anyRequest().authenticated())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.csrf(csrf -> csrf.disable()).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-				.addFilterAfter(jwtValidationFilter, JWTAuthenticationFilter.class);
+				.addFilterAfter(jwtValidationFilter, JWTAuthenticationFilter.class)
+				.addFilterAfter(jwtRefreshFilter, JwtValidationFilter.class);
 
 		return http.build();
 	}

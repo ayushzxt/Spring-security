@@ -12,6 +12,7 @@ import com.orion.application.utility.JWTUtil;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
@@ -46,11 +47,30 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
 
 		if (authResult.isAuthenticated()) {
 
-			String token = jwtUtil.generateToken(authResult.getName(), 15); // 15 minutes
+			// Access Token (15 min)
+			String token = jwtUtil.generateToken(authResult.getName(), 15);
+
+			response.setHeader("Authorization", "Bearer " + token);
+
+			// Refresh Token (7 days)
+			String refreshToken = jwtUtil.generateToken(authResult.getName(), 7 * 24 * 60);
+
+			Cookie refreshCookie = new Cookie("refreshToken", refreshToken);
+
+			refreshCookie.setHttpOnly(true);
+
+			// For local testing use false
+			refreshCookie.setSecure(false);
+
+			refreshCookie.setPath("/refresh-token");
+
+			refreshCookie.setMaxAge(7 * 24 * 60 * 60);
+
+			response.addCookie(refreshCookie);
 
 			response.setContentType("application/json");
 
-			response.getWriter().write("{\"token\":\"" + token + "\"}");
+			response.getWriter().write("{\"accessToken\":\"" + token + "\"}");
 		}
 	}
 }
