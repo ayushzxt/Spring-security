@@ -17,6 +17,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.orion.application.filter.JWTAuthenticationFilter;
+import com.orion.application.filter.JwtValidationFilter;
+import com.orion.application.utility.JWTAuthenticationProvider;
 import com.orion.application.utility.JWTUtil;
 
 @Configuration
@@ -27,9 +29,13 @@ public class SecurityConfig {
 	private final UserDetailsService userDetailsService;
 
 	public SecurityConfig(JWTUtil jwtUtil, UserDetailsService userDetailsService) {
-
 		this.jwtUtil = jwtUtil;
 		this.userDetailsService = userDetailsService;
+	}
+
+	@Bean
+	public JWTAuthenticationProvider jwtAuthenticationProvider() {
+		return new JWTAuthenticationProvider(jwtUtil, userDetailsService);
 	}
 
 	@Bean
@@ -37,20 +43,20 @@ public class SecurityConfig {
 
 		DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
 
-//        provider.setUserDetailsService(userDetailsService);
+//        provider.setUserDetailsService();
 		provider.setPasswordEncoder(passwordEncoder());
+
 		return provider;
 	}
 
 	@Bean
 	public AuthenticationManager authenticationManager() {
 
-		return new ProviderManager(List.of(daoAuthenticationProvider()));
+		return new ProviderManager(List.of(daoAuthenticationProvider(), jwtAuthenticationProvider()));
 	}
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
-
 		return new BCryptPasswordEncoder();
 	}
 
@@ -60,11 +66,13 @@ public class SecurityConfig {
 
 		JWTAuthenticationFilter jwtAuthFilter = new JWTAuthenticationFilter(authenticationManager, jwtUtil);
 
+		JwtValidationFilter jwtValidationFilter = new JwtValidationFilter(authenticationManager);
+
 		http.authorizeHttpRequests(auth -> auth.requestMatchers("/auth/register", "/generate-token").permitAll()
 				.anyRequest().authenticated())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				.csrf(csrf -> csrf.disable())
-				.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+				.csrf(csrf -> csrf.disable()).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+				.addFilterAfter(jwtValidationFilter, JWTAuthenticationFilter.class);
 
 		return http.build();
 	}
